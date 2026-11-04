@@ -3,8 +3,8 @@ tags:
   - sensors
 ---
 ## Trackable Entities
-- Actual entities are (e.g. a missile) are entities with `SensorTrackable` component.
-- Other components include sensor specific data (e.g. `Sensors.Radar.RadarCrossSection`)
+- Actual entities (e.g. a missile) are entities with `SensorTrackable` component.
+- Also opts into being trackable by specific sensor by using a sensor specific "cross section" component (e.g. `Sensors.Radar.RadarCrossSection`)
 ## Sensor Platform
 - A sensor platform (e.g. a ship) is a parent for multiple sensors.
 - Has a `TrackCollection` which holds a reference to all tracks this platform has
@@ -20,7 +20,7 @@ tags:
 	- `RangeFromTrackingToTracked`
 	- `WorldPositionCacheRefs` references the `WorldPosition` of both entities
 	- `WorldPositionCache` stores a copy of the `WorldPosition` of both entities
-	- `HasLineOfSight` stores a flag indicating if a kepler body is blocking LoS
-	- `PositionDeviation`/`RangeDeviation`/`AngleDeviation`
-		- In reality we know the actual position of this tracked object, these store how much deviation from the ground truth should be added when accessing the data. Sensors generally improve one or more of these values.
+	- `HasLineOfSight` stores a flag indicating if a kepler body is blocking LoS from tracked entity to sensor
+	- `HasLineOfSightOfOrigin` stores a flag indicating if a kepler body is blocking LoS to the world origin (Sol)
+	- `State`/`Covariance` the kalman state
 

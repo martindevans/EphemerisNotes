@@ -12,3 +12,5 @@ Three types:
 	- Offset drifts over time, increasing/decreasing based on covariance
 	- Converted to `Loose` if the entity does an engine burn
 	- Converted to `Cold` if unobserved for a long time
+
+Note: `Cold` and `Attached` types were briefly implemented, but the concept was dropped, see [[ImplementationDetails/devlog/2026/October]] (Weds 14th). Kalman propagation turns out to be very very cheap and also extremely accurate, so the extra complexity of Cold/Attached modes wasn't paying off.

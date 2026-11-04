@@ -1,6 +1,8 @@
 ---
 tags:
   - devlog
+  - sensors
+  - kinetic_weapons
 sidebar_position: 2
 ---
 ## Monday 2nd
