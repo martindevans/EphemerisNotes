@@ -1,0 +1,365 @@
+---
+tags:
+  - devlog
+  - ui
+sidebar_position: 11
+---
+## Monday 2nd
+- Publish notes
+	- [x] Clean up October
+	- [ ] Publish
+	- [ ] Discord Writeup
+- Setting up bids for weapons
+	- Factors
+		- Intercept (hard gate if possible at all)
+		- Time to intercept
+		- Angle from barrel to intercept direction
+		- Distance to intercept
+			- Some weapons prefer closer, some prefer a specific range
+			- Some spread, some don't
+		- Uncertainty
+			- A laser needs a very confident track
+			- A flak gun cares a lot less (maybe based on coverage of the uncertainty)
+	- Splitting up into separate bid functions for different weapon types
+		- [x] Projectile weapon scoring
+		- [ ] Laser weapon scoring
+	- Add bid parameters to weapons
+		- [ ] Projectile
+		- [ ] Laser
+- Ignoring tracks which are outside the farthest defence perimeter
+	- No need for this, it's handled by the query filter
+- Unit tests for projectile weapon bids
+- Modifying auction system to allow bidders (weapons) to not win any bids. This is required if a gun can't feasibly target anything
+## Tuesday 3rd
+- UI panel to show contacts (just for debugging)
+	- Pooling objects
+	- Sorting
+	- [x] background overhangs element
+	- [x] UI items all show 0 threat
+		- Defence system is calculating threat
+		- UI is reading zero threat
+		- Filtering down contacts more
+- Adding bidding behaviours to guns
+- Score in UI is oscillating a lot
+	- Added smoothing to threat score
+	- Investigating root of oscillation
+	- It seems to come from the "close approach" term of the score
+		- Far out tracks have a tiny wobble in velocity as sensors update them, this causes a huge change in near-approach!
+		- Creating a close-approach score that takes into account velocity uncertainty
+	- Removed uncertainty term in track threat score, this is a factor for weapons to be concerned with
+- Connecting prototype gun aiming system to new assignment
+	- Guns shoot, but in wild directions
+		- Cheating and grabbing the true position/velocity works. Sensor data is probably bad.
+			- [x] Investigate this
+			- Assignment and gunnery systems need to be **below** sensor systems, to receive information from this frame. Otherwise we're shooting at stale data from last frame.
+## Wednesday 4th
+- Clean up October notes
+	- Discord post
+	- Record demo video
+- Code review of serialisation code
+	- Fixing `ColorConverter` dropping alpha
+	- Fixing `SingleOrArrayConverter` mishandling null values
+	- Fixing `GaussianNumber` generator mutating it's own inputs
+	- Fixing `GaussianNumber` returning `NaN` if `deviation == 0`
+- Code review of multiplayer serialisation code
+	- Network packet controlled allocation (remote OOM)
+	- Potential null pointer in writing zero length span
+	- Exception consistency
+- Designing how to track in-flight shots for tracks (to prevent firing at shots with bullets already in flight)
+	- Actually store all bullets (bucket count per second)
+	- Store list of "fire missions" from guns
+	- Exponentially decaying counter
+	- Bank of leaky integrators
+		- Recalibrate for arrival time?
+## Thursday 5th
+- Experimenting with destruction effects (VFX graph)
+- Imported Unity particle flipbooks
+- Updating editor to 6.6
+	- Support projects
+		- `Kalman3D`
+		- `HandyJobs`
+		- `Myriad.ECS` Unity integration
+		- `Placeholder.Editor.UI`
+		- `SFX Library`
+			- Aborted, it was taking forever! **Do this tomorrow**
+		- `FUI Experiments`
+			- `UniTask` update required
+## Friday 6th
+- Continued updating editor to 6.6
+	- `SFX Library`
+		- Sonity has build errors, uninstalled
+		- Removing Sonity from main project as prep
+	- Updating main project
+		- `uLayout` compile error
+			- Removed
+		- `unity.ui.extensions` compile error
+			- Fixed in dev but not release yet: https://github.com/Unity-UI-Extensions/com.unity.uiextensions/pull/537
+			- Updated package dependency to dev branch
+			- Replacing `DEVELOPMENT_BUILD` conditional compilation symbol with `DEBUG`
+## Monday 9th
+- `SolarSystemLoader` is warning about `AxialTiltFromEntity` - possible issue due to upgrade?
+	- Fixed with a retry loop in a coroutine, tries for up to 5 frames after creation.
+- Fixed missing `UILineRenderer` behaviour (due to upgrade of `unity.ui.extensions`)
+- Switching bullet sim points to live integration instead of rail integration
+	- Rail sampler is main thread and requires an allocation per entity. Live integration is parallelised. 
+	- Can't be synchronised across network but that doesn't matter for bullets.
+	- Final point when stopping firing jumps to the side for one frame
+		- Linearly integrating to the current time when the point is created
+- Adding some more stats to live integrator
+	- Sanity checking that the bullet change hasn't caused an overload there
+- Designing system for ECS owned VFX (bullet impacts etc)
+	- [x] Delete when visual origin changes
+	- [x] Delete entity when VFX ends
+	- [ ] Return VFX to pool when entity is destroyed
+	- [ ] Move VFX entity with live integration
+- Creating a system to auto delete entities when visual origin changes
+	- This can be used to remove VFX when camera moves
+## Tuesday 10th
+- Creating a visual effect pool implementation
+- Deleting old VFX pool prototype
+- Creating temp system to spawn VFX entities on destroy
+	- Setting up VFX pools in scene
+	- Debugging why VFX position is wrong
+		- Use local instead of world position in VFX
+		- VFX works, but is barely visible. Tweaking it to look good
+## Wednesday 11th
+- Testing VFX
+	- Effects position seems to be off
+	- 1 timestep out of position - likely a system ordering issue?
+	- Adding an inspector for VFX pool
+	- Better cleanup of dead items from pool
+## Thursday 12th
+- Inspecting DRADIS scene, reminding myself how it works
+	- Contact info uses `VisualSensorTrack` components which will need to be rewritten an integrated into the main sim
+- Adding DRADIS into gunnery test scene
+	- Creating `DradisController` script
+		- [x] Load perimeters when changing focus
+		- [x] Show and hide when changing focus
+		- [x] User set names for perimeters
+			- Added `DefencerPerimetersAliases` component
+			- Removed aliases, and just removed naming altogether. Much simpler!
+	- Copying some values from DRADIS scene config into code, so the default config looks like that
+	- Modify in DRADIS
+		- [x] Drive `DradisOrientationDashes` from ECS
+		- [ ] Collect contact data from ECS
+			- [ ] Add `VisualSensorTrack` components to tracks
+				- Only to the entity which is the current focus
+				- [ ] Remove them after
+			- [ ] Add systems to update the `VisualSensorTrack` components
+		- [x] Remove `IsLocked` from DRADIS, not really a thing with modern sensor system
+	- Moved `VisualSensorTrack` components into main project
+	- Created a `RelativePositionFromTrackingToTracked` components with system which updates it
+		- [x] Remove `VisualSensorTrack.RelativePosition`
+		- [x] Update `VisualSensorTrack.RelativeVelocity` from new cache
+			- Replaced with `RelativeVelocityFromTrackingToTracked`
+		- [x] Remove `VisualSensorTrack.Hot`
+		- [x] Remove `VisualSensorTrack.RotateFaceAlongArcProjectedVelocity` (unused)
+	- [ ] Need a `Myriad.ECS` `CommandBuffer` primitive to remove all components of type X in world?
+		- `cmd.RemoveAll<T>` - migrates entire chunks?
+	- Added a system to cache world velocity on tracks
+	- Created system group for visual tracks updating
+	- Created a system to update relative positions
+## Friday 13th
+- Finishing system to switch tracks when switching focus
+- Adding a system to initialise new tracks with visual components
+- Todo:
+	- [ ] Track confidence - what does this mean under the new sensor system?
+	- [ ] Track classification
+- Debugging why contacts boxes aren't showing up
+	- Visual components are tagged correctly
+	- Out of range? Max range is wrong!
+	- Confusion between `DradisRings` and `ZoomRings`
+- Changing blinking for velocity lines to half alpha, instead of totally missing
+- Adding a drop-arc to closest approach projection
+	- It's in completely the wrong position?
+		- Radius was set to Noots not Meters
+- Added polyline velocity projection
+	- [ ] Need to pool objects
+	- [ ] Polyline meshes are messed up?
+- Adding drop-arc, direct lines and in-plane indicators
+	- All too small/pale
+- Fixing unit tests broken by changes to sensors
+## Monday 16th
+- Investigating issue with broken polyline meshes
+	- Mismatch in timestep between 2 points, causing misalignment and a sudden "jump" in position
+	- Curvature is sometimes wrong, this just seems to be the heuristic which decides when to refine a segment
+		- Rewritten to an entirely new recursive refinement algorithm (similar to how kepler orbits are rendered with adaptive detail)
+- Adjusting DRADIS readability
+	- Thicker droplines
+	- Thicker velocity lines
+	- Less alpha on blink
+	- Removing blinking from some elements
+- Better polyline management:
+	- [ ] Mesh pooling
+	- [ ] Persistent ID
+		- Prevent thrashing of mesh assignments when any object is removed
+## Tuesday 17th
+- Giving DRADIS contacts a unique ID (based on entity ID)
+	- [x] Use unique IDs to properly assign mesh objects to contacts for their complete lifetime
+	- [x] Use unique IDs to properly recycle mesh objects
+	- [x] Properly handle recycling
+	- Debugging leak in pooled resources
+## Wednesday 18th
+- Investigating adding markers to DRADIS when entities are destroyed
+	- Creating system to gather dead contacts every frame
+	- Creating system to draw this data
+		- Experimenting in/out animations
+			- Fade
+			- Blink
+			- Animation outline
+				- Slide
+				- Shrink
+				- Expand
+## Thursday 19th
+- Experimenting with DRADIS at extreme zoom
+	- Clipped by far plane
+	- Perimeter dashes are too dense (moiré patterns)
+	- Velocity lines are too thick (ugly)
+	- Z-fighting on overlapping velocity lines
+- Changes to DRADIS
+	- Reduced velocity dash factor - looks cleaner
+	- Set velocity dash length to a fixed value instead of speed dependent - more consistent
+	- Modified polyline to have a lower minimum thickness in shader
+	- Using Screen blender mode for velocity polylines
+	- Offset vertical height of polylines slightly to prevent z-fighting
+		- Added additional spread, so each polyline sits at a different z
+	- Experimenting with dash settings for perimeters
+	- Expanded inner perimeter
+		- Looks better at extreme zoom
+		- Works around issues with extreme curvature in near approaches
+	- Hiding velocity lines for cold contacts (i.e. moving away)
+## Friday 20th
+- Investigating far-clip plane issues with DRADIS
+	- Expanding the far-clip is possible, but requires extreme values (100k+)
+	- Add another camera, just for rendering DRADIS as an overlay?
+	- Render DRADIS is a way that doesn't exceed far clip plane (e.g. everything in screen space)
+- Creating script to copy clip planes from cinemachine to actual camera
+	- Problem: We want to set clip planes in VCAM, not camera. But DRADIS rendering is only aware of the actual camera!
+- Investigating shadow quality
+	- Tweaked cascades
+	- Added screen space shadows for high quality renderer
+	- Ideally [shadow volumes](https://en.wikipedia.org/wiki/Shadow_volume) but they don't seem to be supported by Unity. Future problem.
+- Adding `VCam` support for the far-plane setter for DRADIS
+	- Added min/max limits
+	- Added an offset (an extra amount added to far plane)
+- Added new far plane controller to DRADIS in `GunleadingOrbital` scene
+## Monday 23rd
+- Investigating bloom shimmering of small & bright objects (subpixel size)
+	- Tweaking bloom settings, no real change
+		- Filtering
+		- Less down sampling
+		- Reduced intensity
+	- Disabled post processing entirely
+		- Still shimmers! Subpixel objects
+		- SMAA is slightly better than FXAA, but barely
+			- Makes thin lines look worse than FXAA
+		- TAA not available with stacked cameras
+		- MSAA 8x helps a lot, but makes even smaller objects visible which suffer the same problem
+		- Render scale barely helps, even at ridiculous settings (3x)
+	- Could show the overlay icon for longer, this would somewhat conceal the shimmering
+		- This is a very old system, where is range configured?
+			- There is no range, it's just the camera near clip plane
+		- Changed blend mode (to Soft Additive from Additive) to prevent overlapping symbols glowing
+		- Showing small layer symbols when getting closer, this hides a lot of the shimmering
+- DRADIS lines are aliased at extreme view angles
+	- Made them thicker, but slightly more transparent
+	- Experimenting with switching ring for torus
+		- Better at extreme view angles, but segmented 
+	- Thickening rings based on radius, but reducing alpha by the same factor
+		- This doesn't fix _really_ extreme angles (edge on) but helps a lot!
+		- Also add some thickening based on view angle
+- Postprocessing tweaks
+	- Less extreme master colour curve, lifts some more stars out of the skybox
+	- Slightly expanded `SkyboxRealStars` quads, to make them more visible
+## Tuesday 24th
+- Integrating sensor system into DRADIS better
+	- Adding `UncertaintyRadius` to contacts
+		- Calculating from kalman variance
+	- Experimenting with how to display uncertainty
+		- Scaling radius based on uncertainty
+		- By the time things get near enough to show on DRADIS the uncertainty is very low, this seems mostly irrelevant
+- Simplifying lifetime management of collections in DRADIS
+- Finding weapons on DRADIS focus
+	- Extracting weapons
+	- Building set of targets
+	- Marking targets as "locked"
+- Experimenting with modifying icons for locked targets
+	- Changed line colour
+## Wednesday 25th
+- Reducing visual clutter on DRADIS
+	- Thinner velocity lines
+	- Less "direct" lines - only for locked contacts
+	- Setting a hard cap on the number of dead contact indicators
+	- Better filtering options for direct lines (more configurable)
+	- Added filtering for drop arcs
+	- Adding "Impact" bit to contacts, so we can filter on it
+	- Building new system to calculate close approach data
+		- Scrapped that, overkill
+	- Refactoring contact gathering in DRADIS to use a chunk query
+	- Adding filtering to velocity lines
+	- Reversing line direction on lock lines to makes dashes less noisy
+		- They're removed from the contact end, instead of the ship end
+	- Tweaking impact colours
+		- Dark/yellow far out
+		- Bright/Red at time of impact
+		- Smaller time window to go from far to near
+## Thursday 26th
+- Improving ring rendering, so that perimeters and zoom rings do not overlap
+	- Gathering all rings into a span of work to do
+	- Hiding rings which are near perimeters
+	- Hiding text near other text
+		- Always preferentially showing perimeter text
+- Investigating spurious compile error that's been annoying me for a while:
+	- Cannot convert instance argument type `System.Span<float> [netstandard, Version=2.1.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51]' to 'System.Span<float> [ReportGeneratorMerged, Version=5.0.4.0, Culture=neutral, PublicKeyToken=null]`
+	- Disabled ReSharper - problem disappeared
+	- Enabled ReSharper - problem is still gone?!
+## Friday 27th
+- Cleaning up DRADIS settings, checking for consistency
+- Investigating laggy instanced symbol rendering (this has been a long standing issue)
+	- `LateUpdate` - looks better, but still laggy
+	- Frame stepping - it's correct for one frame and lags behind the next. Only updating every other frame?
+	- Temporarily forcing GPU sync with readback
+		- Fixes it
+	- Switching from GPU `SubUpdate` buffer to `Dynamic` with `SetData` - costs one extra CPU side copy
+- Investigating if other `ComputeBuffer` uses have the same problem
+	- `DrawBulletsWithGpuCompute`
+		- Writes with `WriteRegion`, does not schedule a GPU fence, immediately draws! Not laggy, but instead undefined behaviour (technically the buffer might be junk or torn)
+		- Refactored to use `SetData`
+- Reducing thickness of kepler orbit lines
+	- Added a max thickness parameter (expressed in screen space pixels)
+## Monday 30th
+- Adding a second ship to the gunnery scene
+- Refactoring RADAR sensor code layout a little
+	- Removing a layer of wrapping, `Sensor.Radar.RadarCrossSection` -> `RadarComponents.RadarCrossSection`
+- Adding components to make the ships detectable by sensors
+- The other ship is (mostly) stationary relative to this one, looks kinda weird on DRADIS
+	- Direction icon jitters
+	- ~~Velocity line isn't attached to icon~~
+		- False alarm, just misreading it
+	- Adding a "low speed" filter to DRADIS contacts
+- Setting up contact filtering for any-of and all-of
+- Adding collision geometry to ships
+	- Investigating mesh geometry
+	- Creating helper methods for collider init
+		- Cleaning up lifetime management of collider blob references - more robust in the case of error during init
+		- [x] Cylinder
+		- [x] Sphere
+		- [x] Compound
+			- Automatic broadphase setup
+		- [x] Cuboid
+	- Simplifying call sites to use new helpers
+- [ ] Investigating why n-body lines are not smooth
+	- LOD "runs" render a chunk of nbody data with a stride, skipping points. Stride is calculated from camera POV and screen space error.
+	- Unit confusion! degrees vs radians to `math.tan`
+	- Lines are still weirdly segmented
+	- Temp code to undo:
+		- [x] `SelectLodLevel` return 1
+		- [x] `IntegrateQueryWithJob` dt limits
+	- Reducing integrator max-dt to 1s fixed it (can't do this for real) which confirms it's a problem with step size
+	- [ ] Need to add vertex-shader interpolation to _add_ detail in some cases by subsampling
+		- Hermite interpolation?
+- Considering "teams" design
+	- Tag ships with a team
+	- Filter contacts in gunnery assignment by team
+	- Missiles get tagged with team when launched
+		- Maybe set it to neutral after launch phase, this way if they lock onto a friendly after the boost phase they get shot down

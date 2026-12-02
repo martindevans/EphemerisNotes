@@ -38,7 +38,6 @@ sidebar_position: 10
 	- `RigidTransformDouble`
 	- `MathEx`
 	- `JobTextureWriter`/`Colormap`
-	- 
 - Started sketching out types for Kalman propagation
 	- Cold/Live/Attached
 	- Updated Kalman propagation to only run for `Live` tracks
@@ -227,7 +226,7 @@ sidebar_position: 10
 	- Improved copying of blittable values
 	- More input validation in `DoubleExtensions`
 	- More input validation on `SpanExtensions`, particularly unsafe reinterpreting spans
-	- Fixed out of bounds indexing in v128.GetBit
+	- Fixed out of bounds indexing in `v128.GetBit`
 ## Friday 23rd
 - Improving `Myriad.ECS` `CommandBuffer` by reducing the amount of blocking it does on parallel work.
 	- Fine grained blocking in `ApplyStructuralChanges`
